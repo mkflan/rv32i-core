@@ -10,9 +10,13 @@ module regfile(
 );
   reg [31:0] registers [0:31];
 
-  // Sequential logic: write to rd only on positive clock edge
+  // Sequential logic: write to rd only on positive clock edge.
+  // Inside the `always @(...)` is the "sensitivity list" which are the conditions in which the code in the block will execute.
   always @(posedge clk) begin
-    if (we && rd != 5'd0) registers[rd] <= rd_data;
+    // The non-blocking assignment (<=) ensures that the assignment occurs after all values are set in this block.
+    // In this case, there are no other value changes, so it does not matter as much, but this is crucial for more 
+    // complicated components to prevent race conditions.
+    if (we && rd != 5'd0) registers[rd] <= rd_data; 
   end
 
   // Combinational logic: for either, if the index is zero read out zero, otherwise the data in that register

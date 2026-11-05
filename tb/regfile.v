@@ -1,3 +1,4 @@
+// Define: 1) how long a unit, #1, should be; and 2) the precision, or step to round to.
 `timescale 1ns/1ps
 
 module tb_regfile;
@@ -7,28 +8,42 @@ module tb_regfile;
     reg  [31:0] rd_data = 0;
     wire [31:0] rs1_data, rd2_data;
 
+    // Connect DUT ports to the values we will modify in tests.
     regfile dut(.clk(clk), .rs1(rs1), .rs1_data(rs1_data), .rs2(rs2), .rs2_data(rs2_data), .we(we), .rd(rd), .rd_data(rd_data));
 
     // Invert the clock every 5 nanoseconds.
     always #5 clk = ~clk;
 
-    reg [31:0] ref [0:31];
+    reg [31:0] ref_regs [0:31];
     integer errors = 0;
 
     task write(input [4:0] dest, input [31:0] dest_data);
         begin
+            // Wait for the negedge before changing inputs to ensure the previous posedge's work is complete.    
             @(negedge clk);
+
+            // At this point, the negedge has been reached. Here, we appropriately set `we`, `rd`, and `rd_data` 
+            // before the posedge to ensure they are what we expect.
             we = 1; rd = dest; rd_data = dest_data;
-            @(posedge clk);
-            if (dest != 0) ref[dest] = dest_data; // Update the proper register in our reference register set if that register isn't R0.
-            #1 // Let nonblocking assignment settle
             
-            // Wait until the negative clock edge to set write enable to low.
+            // Wait for the posedge before writing. In sequential logic, writes only happen on the posedge.
+            @(posedge clk);
+
+            // Update the proper register in our reference register set if that register isn't R0.
+            if (dest != 0) ref_regs[dest] = dest_data;
+
+            // Let nonblocking assignment settle.
+            #1;
+            
+            // Wait until the negative clock edge to deassert write enable (set it to low) to prevent accidental writes at future posedge's.
             @(negedge clk); 
             we = 0; 
         end
     endtask
 
+    // Check if the values in registers `src1` and `src2` match with the DUT's reading of the same registers.
+    // This will check against our reference registers, so it must be used after `write` is called to ensure 
+    // the reference register set properly reflects what we want to check.
     task check(input [4:0] src1, input [4:0] src2);
         // These are the values expected to be read from `src1` and `src2` respectively 
         reg [31:0] src1_out, src2_out;
@@ -36,9 +51,11 @@ module tb_regfile;
         begin
             rs1 = src1; rs2 = src2; 
             #1;
-            src1_out = (src1 == 0) ? 32'd0 : ref[src1];
-            src2_out = (src2 == 0) ? 32'd0 : ref[src2];
+            src1_out = (src1 == 0) ? 32'd0 : ref_regs[src1];
+            src2_out = (src2 == 0) ? 32'd0 : ref_regs[src2];
 
+            // In these two if blocks, the output values from the DUT (`rs1_data` and `rs2_data`) are compared to what is expected to be read from those registers.
+            // The `!==` operator ensures that all types of value mismatches, including if any value is `x` (unknown) or `z` (high-impedance), are treated as failures and evaluate the branch.
             if (rs1_data !== src1_out) begin
                 errors = errors + 1;
                 $display("ERROR (t=%0t); rs1=%0d got %h, expected %h", $time, src1, rs1_data, src1_out);
@@ -53,7 +70,7 @@ module tb_regfile;
 
     initial begin
         // Ensure all registere in the reference are zeroed to start.
-        for (i = 0; i < 32; i = i + 1) ref[i] = 32'd0; 
+        for (i = 0; i < 32; i = i + 1) ref_regs[i] = 32'd0; 
 
         // Test 1: Ensure x0 is zero.
         check(0, 0);
@@ -62,6 +79,18 @@ module tb_regfile;
         write(0, 32'hFFFFFFFF);
         check(0, 0);
 
-        // TODO: other tests and final output
+        // Test 3: Write unique values to each register and confirm the write occurred successfully.
+        // Write the unique values.
+        for (i = 1; i < 32; i = i + 1) write(i, 32'hDEAD0000 + i);
+        // Now, check that all registers are written to properly.
+        for (i = 0; i < 32; i = i + 1) check(i, 31 - i);
+
+        // Test 4: Confirm that writes do not occur when `we = 0`.
+        @(negedge clk);          // Wait for the negedge.
+        we = 0;                  // Ensure `we` is deasserted.
+        rd = 5'd1;               // Let's just use x1 as the register we will try to write to. Based on test 3, x1's value in the reference should be xDEAD0001.
+        rd_data = ~ref_regs[1];  // Ensure that the data we try to write is unique from what was already in `rd`. Because of this, we will blatantly known if a write occurred.
+        @(posedge clk);          // Wait for the posedge.
+        check(1, 1);             // Ensure the DUT sample did not change the value in `rd` by comparing to the unchanged model.
     end
 endmodule
