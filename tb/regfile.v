@@ -1,3 +1,6 @@
+// Generate an error if an undeclared name is used in a port connection.
+`default_nettype none 
+
 // Define: 1) how long a unit, #1, should be; and 2) the precision, or step to round to.
 `timescale 1ns/1ps
 
@@ -6,7 +9,7 @@ module tb_regfile;
     reg  [4:0]  rs1 = 0, rs2 = 0, rd = 0;
     reg         we = 0;
     reg  [31:0] rd_data = 0;
-    wire [31:0] rs1_data, rd2_data;
+    wire [31:0] rs1_data, rs2_data;
 
     // Connect DUT ports to the values we will modify in tests.
     regfile dut(.clk(clk), .rs1(rs1), .rs1_data(rs1_data), .rs2(rs2), .rs2_data(rs2_data), .we(we), .rd(rd), .rd_data(rd_data));
@@ -17,9 +20,12 @@ module tb_regfile;
     reg [31:0] ref_regs [0:31];
     integer errors = 0;
 
-    task write(input [4:0] dest, input [31:0] dest_data);
+    // Used for looping purposes.
+    integer i;
+
+    task write_reg(input [4:0] dest, input [31:0] dest_data);
         begin
-            // Wait for the negedge before changing inputs to ensure the previous posedge's work is complete.    
+            // Wait for (sleep until, essentially) the negedge before changing inputs to ensure the previous posedge's work is complete.    
             @(negedge clk);
 
             // At this point, the negedge has been reached. Here, we appropriately set `we`, `rd`, and `rd_data` 
@@ -68,6 +74,16 @@ module tb_regfile;
         end
     endtask
 
+    // Check all registers against the model.
+    task check_all_regs; 
+        integer r;
+        for (r = 0; r < 32; r = r + 1) check(r, 31 - r);
+    endtask
+
+    // always @(posedge clk) begin
+    //    $display("POSEDGE (t=%0t): we=%0d, rd=%h, rd_data=%h", $time, we, rd, rd_data);
+    // end
+
     initial begin
         // Ensure all registere in the reference are zeroed to start.
         for (i = 0; i < 32; i = i + 1) ref_regs[i] = 32'd0; 
@@ -76,21 +92,43 @@ module tb_regfile;
         check(0, 0);
 
         // Test 2: Confirm writes to x0 are ignored.
-        write(0, 32'hFFFFFFFF);
+        write_reg(0, 32'hFFFFFFFF);
         check(0, 0);
 
         // Test 3: Write unique values to each register and confirm the write occurred successfully.
         // Write the unique values.
-        for (i = 1; i < 32; i = i + 1) write(i, 32'hDEAD0000 + i);
+        for (i = 1; i < 32; i = i + 1) write_reg(i, 32'hDEAD0000 + i);
         // Now, check that all registers are written to properly.
-        for (i = 0; i < 32; i = i + 1) check(i, 31 - i);
+        check_all_regs;
 
         // Test 4: Confirm that writes do not occur when `we = 0`.
         @(negedge clk);          // Wait for the negedge.
         we = 0;                  // Ensure `we` is deasserted.
         rd = 5'd1;               // Let's just use x1 as the register we will try to write to. Based on test 3, x1's value in the reference should be xDEAD0001.
-        rd_data = ~ref_regs[1];  // Ensure that the data we try to write is unique from what was already in `rd`. Because of this, we will blatantly known if a write occurred.
+        rd_data = ~ref_regs[1];  // Ensure that the data we try to write is unique from what was already in `rd`. Because of this, we will blatantly know if a write occurred.
         @(posedge clk);          // Wait for the posedge.
         check(1, 1);             // Ensure the DUT sample did not change the value in `rd` by comparing to the unchanged model.
+    
+        // Test 5: Ensure that writing to a register doesn't impact other registers.
+        write_reg(1,  32'hA1A2A3A4);  // Write a value to x1.
+        check_all_regs;
+        write_reg(16, 32'hB1B2B3B4);  // Write a value to x16.
+        check_all_regs;
+        write_reg(31, 32'hC1C2C3C4);  // Write a value to x31.
+        check_all_regs;
+
+        // Test 6: Read-during-Write, ensure a read returns the old value of a register if that register is also being written to.
+        @(negedge clk);                          
+        we = 1; rd = 5; rd_data = 32'hD1D2D3D4;  // Drive all values. Can't use the `write` task since it doesn't return until after the posedge.
+        check(5, 5);                             // Ensure the DUT holds the register's old value.
+        @(posedge clk); 
+        ref_regs[rd] = rd_data;                  // Update the model accordingly.
+        check(5, 5);                             // Ensure the model and DUT match post-write.
+        @(negedge clk);
+        we = 0;                                  // Deassert `we`.
+        
+        // Output final result and exit simulation.
+        $display("REGFILE TESTS COMPLETE, with %0d errors", errors);        
+        $finish;
     end
 endmodule

@@ -10,12 +10,13 @@ As the project progresses, changes will likely be made to the roadmap.
 
 - [ ] Implement a complete single-cycle datapath.
     - [x] Implement register file.
-    - [ ] Test register file.
+    - [x] Test register file.
         - [x] Ensure x0 is hardwired to zero.
         - [x] Confirm writes to x0 are discarded.
         - [x] Write to all registers and confirm that the writes are realized.
         - [x] Confirm that writes do not occur when `we = 0`.
-        - [ ] Ensure that a write to one register does not modify any other registers.
+        - [x] Ensure that a write to one register does not modify any other registers.
+        - [x] Ensure that reading a register that is to be written to returns the old value.
     - [ ] Implement and test ALU.
     - [ ] Implement and test immediate generator.
     - [ ] Implement and test decoder and control unit.
