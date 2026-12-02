@@ -17,7 +17,9 @@ As the project progresses, changes will likely be made to the roadmap.
         - [x] Confirm that writes do not occur when `we = 0`.
         - [x] Ensure that a write to one register does not modify any other registers.
         - [x] Ensure that reading a register that is to be written to returns the old value.
-    - [ ] Implement and test ALU.
+    - [ ] Implement ALU.
+        - [ ] Determine appropriate ALU selector encoding.
+    - [ ] Test ALU.
     - [ ] Implement and test immediate generator.
     - [ ] Implement and test decoder and control unit.
     - [ ] Implement and test branch comparator.
