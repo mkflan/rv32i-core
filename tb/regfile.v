@@ -80,10 +80,6 @@ module tb_regfile;
         for (r = 0; r < 32; r = r + 1) check(r, 31 - r);
     endtask
 
-    // always @(posedge clk) begin
-    //    $display("POSEDGE (t=%0t): we=%0d, rd=%h, rd_data=%h", $time, we, rd, rd_data);
-    // end
-
     initial begin
         // Ensure all registere in the reference are zeroed to start.
         for (i = 0; i < 32; i = i + 1) ref_regs[i] = 32'd0; 
