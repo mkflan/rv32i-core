@@ -1,5 +1,5 @@
 IVERILOG  = iverilog
-BUILD_DIR = build/
+BUILD_DIR = build
 FLAGS     = -g2012 -o $(BUILD_DIR)/rv32i-core src/$(MODULE).v tb/$(MODULE).v 
 
 .PHONY: build testbench clean

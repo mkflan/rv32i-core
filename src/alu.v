@@ -15,7 +15,7 @@ module alu(
             4'b0000: res = op1 + op2;                    // ADD/ADDI
             4'b1000: res = op1 - op2;                    // SUB
             4'b0001: res = op1 << op2[4:0];              // SLL/SLLI; Only the lower 5 bits of `op2` specify the shift amount. This is a logical left shift, so vacated bits are filled with 0.
-            4'b0010: res = $signed(op1) < $signed(op2);  // SLT/SLTI; This compares signed values, so both operands must be cast to a signed value.
+            4'b0010: res = $signed(op1) < $signed(op2);  // SLT/SLTI; This compares signed values, so both operands must be cast to a signed value to ensure Verilog does a signed comparison.
             4'b0011: res = op1 < op2;                    // SLTU/SLTIU
             4'b0100: res = op1 ^ op2;                    // XOR/XORI
             4'b0101: res = op1 >> op2[4:0];              // SRL/SRLI
