@@ -12,7 +12,8 @@ module tb_alu;
 
     // Carry out an ALU operation and ensure the result is as expected.
     task check_op(
-        input [31:0] lhs, input [31:0] rhs, input [3:0] selector, input [31:0] expected);
+        input [31:0] lhs, input [31:0] rhs, input [3:0] selector, input [31:0] expected
+    );
         begin
             op1 = lhs; op2 = rhs; sel = selector;
             #1; // Wait a bit to ensure DUT updates.

@@ -20,8 +20,12 @@ Roadmap: regfile, ALU, immediate generator, branch comparator, control unit, dat
 ## Status
 
 - **Register file:** done, directed tests pass. Deferred (optional): data-pattern test and random test.
-- **ALU (`src/alu.v`):** written and reviewed, not yet simulated.
-- **ALU testbench (`tb/alu.v`):** `check_op(lhs, rhs, selector, expected)` task exists (drive, `#1`, compare with `!==`, count errors). Only a couple of vectors so far. Next: write the full vector list with hand-derived literal expected values, then mutation-check (e.g. remove `$signed` from SRA and confirm a test fails).
+- **ALU (`src/alu.v`):** done. Reviewed, simulated with 0 errors, and mutation-checked (each mutation made a test fail).
+- **ALU testbench (`tb/alu.v`):** done. Directed vectors with hand-derived literals cover all ten operations, wraparound, shift amounts and masking, SLT vs SLTU, and invalid selectors.
+- **Immediate generator (`src/immgen.v`):** all five formats written and reviewed (fields and widths checked by eye), not yet compiled or simulated.
+- **Immediate generator testbench (`tb/immgen.v`):** skeleton only (`check_gen` task, no vectors), reviewed on 2026-12-22, not yet compiled.
+  - Next: hand-encoded instructions for each format (positive and negative, fields that expose swaps) and unused selectors `101`, `110`, `111`.
+- **Branch comparator:** after the immediate generator. I want to implement it entirely by myself: no design guidance or hints unless I ask, review when I send it.
 - **Makefile:** works with `MODULE=`. Minor open item: the `ifndef MODULE` check also fires for `make clean`.
 
 ## Design decisions made
@@ -34,9 +38,18 @@ Roadmap: regfile, ALU, immediate generator, branch comparator, control unit, dat
 - No zero or overflow output from the ALU. Branch decisions come from the separate branch comparator.
 - Shifts use only `op2[4:0]`. (For SRAI, the immediate's upper bits contain `0x400`, so masking is required.)
 
+- Immediate generator: port is `inst[31:7]` (indices match the spec; no format uses the opcode), connected as `instruction[31:7]`. `imm_sel`: I 000, S 001, B 010, U 011, J 100. Unused values give 0. It is separate from the control unit, which drives `imm_sel`.
+- Bit 31 of the immediate is `inst[31]` for all five formats, so it is assigned outside the `case`. B and J reuse the I/S bit positions wherever possible to keep the output muxes small.
+
+## Reference material
+
+- Textbook: Patterson and Hennessy, RISC-V Edition. Reading tracker and immediate bit map (spreadsheet): https://claude.ai/artifact/X3pxt6F8ApK4t6XhqwBHbm
+
 ## Conventions and lessons so far
 
 - Testbenches: drive inputs, sample after a delay or the right clock edge. Use `!==` so X counts as a failure. Expected values must be independent of the DUT's own operators (hand-derived literals).
 - Register-file testbench timing: drive at negedge, the DUT samples at posedge, update the model right after the posedge, `#1`, then check.
 - `` `default_nettype none `` is used in testbenches to catch undeclared names.
 - Verilog: `always @(*)` with a `default` branch (no latches); `output reg` so procedural code can assign; `$signed(...)` locally for SLT and SRA; comparisons are signed only if both operands are signed.
+- Concatenation: widths must add up exactly (Verilog silently truncates or pads); replication needs its own braces inside a concatenation (`{{n{x}}, y}`); constants must be sized (`1'b0`).
+- A port range such as `[31:7]` only sets width and numbering. The connection at instantiation decides which bits arrive.
