@@ -23,8 +23,8 @@ Roadmap: regfile, ALU, immediate generator, branch comparator, control unit, dat
 - **ALU (`src/alu.v`):** done. Reviewed, simulated with 0 errors, and mutation-checked (each mutation made a test fail).
 - **ALU testbench (`tb/alu.v`):** done. Directed vectors with hand-derived literals cover all ten operations, wraparound, shift amounts and masking, SLT vs SLTU, and invalid selectors.
 - **Immediate generator (`src/immgen.v`):** all five formats written and reviewed (fields and widths checked by eye), not yet compiled or simulated.
-- **Immediate generator testbench (`tb/immgen.v`):** skeleton only (`check_gen` task, no vectors), reviewed on 2026-12-22, not yet compiled.
-  - Next: hand-encoded instructions for each format (positive and negative, fields that expose swaps) and unused selectors `101`, `110`, `111`.
+- **Immediate generator testbench (`tb/immgen.v`):** in progress. As of 2026-12-31 it has six hand-encoded vectors (positive and negative for I, S, B), encodings and expected values reviewed. Not yet compiled or run.
+  - Next: run `make testbench MODULE=immgen`, then add U and J vectors (positive and negative, fields that expose swaps) and unused selectors `101`, `110`, `111`.
 - **Branch comparator:** after the immediate generator. I want to implement it entirely by myself: no design guidance or hints unless I ask, review when I send it.
 - **Makefile:** works with `MODULE=`. Minor open item: the `ifndef MODULE` check also fires for `make clean`.
 
